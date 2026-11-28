@@ -55,6 +55,7 @@ For line sections with switches at both ends, the suffix `_1` identifies the swi
 | `SWA2A3_1` | Between `BusA2` and `BusA3`, on the upstream side |
 | `SWA2A3_2` | Between `BusA2` and `BusA3`, on the downstream side |
 | `SWA3AB_1` | Between `BusA3` and `BusAB`, on the upstream side |
+| `SW_A3AB_2` | Between `BusA3` and `BusAB` on the downstream side|
 
 #### Feeder B – Substation SS B
 
@@ -71,7 +72,6 @@ For line sections with switches at both ends, the suffix `_1` identifies the swi
 #### Tie Switches
 | Switch Name | Location |
 |---|---|
-| `SW_A3AB_2` | Between `BusB3` and `BusAB`, on the B side |
 | `SW_Tie` | Tie connection between `BusB3` and `BusAB`, on the B side (downstream side) |
 
 ### 4. Initial Switching Configuration
