@@ -54,7 +54,7 @@ For line sections with switches at both ends, the suffix `_1` identifies the swi
 | `SWA1A2_2` | Between `BusA1` and `BusA2`, on the downstream side |
 | `SWA2A3_1` | Between `BusA2` and `BusA3`, on the upstream side |
 | `SWA2A3_2` | Between `BusA2` and `BusA3`, on the downstream side |
-| `SWA3AB_2` | Tie connection between `BusA3` and `BusAB`, on the A side |
+| `SWA3AB_1` | Between `BusA3` and `BusAB`, on the upstream side |
 
 #### Feeder B – Substation SS B
 
@@ -63,4 +63,37 @@ For line sections with switches at both ends, the suffix `_1` identifies the swi
 | `SW_MAIN_SSB` | Between `BusB` and `BusB1`, at the substation main-switch position |
 | `SWBB1_2` | Between `BusB` and `BusB1`, on the downstream side |
 | `SWB1B2_1` | Between `BusB1` and `BusB2`, on the upstream side |
-| `SWB1B2_2`
+| `SWB1B2_2` | Between `BusB1` and `BusB2`, on the downstream side |
+| `SWB2B3_1` | Between `BusB2` and `BusB3`, on the upstream side |
+| `SWB2B3_2` | Between `BusB2` and `BusB3`, on the downstream side |
+| `SWB3AB_1` | Between `BusB3` and `BusAB`, on the upstream side |
+
+#### Tie Switches
+|---|---|
+| `SW_A3AB_2` | Between `BusB3` and `BusAB`, on the B side |
+| `SW_Tie` | Tie connection between `BusB3` and `BusAB`, on the B side (downstream side) |
+### 4. Initial Switching Configuration
+
+Under normal operating conditions, both feeders operate independently, and the tie connection is normally open.
+
+- `SW_MAIN_SSA`: Closed
+- `SWAA1_2`: Closed
+- `SW_MAIN_SSB`: Closed
+- `SWBB1_2`: Closed
+- All other feeder switches: Closed
+- `SWA3AB_2`: Open
+- `SW_Tie`: Open
+
+The tie connection between the two feeders is used during the fault isolation and service restoration process.
+
+### 5. Naming Convention Summary
+
+The following naming principles are used throughout the implementation:
+
+- **Buses:** `BusA`, `BusA1`, `BusB`, etc.
+- **Lines:** `Line` followed by the names of the connected buses.
+- **Main switches:** `SW_MAIN_SSA` and `SW_MAIN_SSB`.
+- **Feeder switches:** Named according to the connected bus sections, with `_1` and `_2` identifying the upstream and downstream positions.
+- **Tie switches:** `SWA3AB_2` on the A side and `SW_Tie` on the B side.
+
+These names are consistently used in the Pandapower network model, fault detection logic, switching algorithm and electrical measurement functions.
