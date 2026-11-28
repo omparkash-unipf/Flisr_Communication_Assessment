@@ -69,9 +69,11 @@ For line sections with switches at both ends, the suffix `_1` identifies the swi
 | `SWB3AB_1` | Between `BusB3` and `BusAB`, on the upstream side |
 
 #### Tie Switches
+| Switch Name | Location |
 |---|---|
 | `SW_A3AB_2` | Between `BusB3` and `BusAB`, on the B side |
 | `SW_Tie` | Tie connection between `BusB3` and `BusAB`, on the B side (downstream side) |
+
 ### 4. Initial Switching Configuration
 
 Under normal operating conditions, both feeders operate independently, and the tie connection is normally open.
