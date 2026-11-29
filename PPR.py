@@ -180,14 +180,15 @@ Load_DSB3 = pp.create_load(net,bus=BusB3,p_mw=0.50,q_mvar=0.1644,name="Load_DSB3
 
 
 # ============================================================
-# RUN POWER FLOW
+# FUNCTIONS FOR ACCESSING POWER SYSTEM INFORMATION
 # ============================================================
 
-try:
+def run_power_flow():
+    """
+    Execute power flow and update electrical measurements.
+    """
     pp.runpp(net)
-
     print("\n========== 1. NETWORK SUMMARY ==========")
-
     print("Number of buses:", len(net.bus))
     print("Number of lines:", len(net.line))
     print("Number of transformers:", len(net.trafo))
@@ -195,96 +196,67 @@ try:
     print("Number of switches:", len(net.switch))
     print("Number of loads:", len(net.load))
 
-    # ========================================================
-    # 2. SWITCH STATUS
-    # ========================================================
 
-    print("\n========== 2. SWITCH STATUS ==========")
+def get_switch_statuses():
+    """
+    Return the status of all switches.
+    True  = Closed
+    False = Open
+    """
 
-    print(
-        net.switch[["name", "closed"]].to_string(index=False)
-    )
+    switch_statuses = {}
 
-    # ========================================================
-    # 3. VOLTAGE AND CURRENT VALUES IN EACH LINE
-    # ========================================================
+    for idx, switch in net.switch.iterrows():
 
-    print("\n========== 3. LINE VOLTAGE AND CURRENT ==========")
+        switch_name = switch["name"]
+        status = bool(switch["closed"])
 
-    print(
-        f"{'Line':<15}"
-        f"{'From Bus':<12}"
-        f"{'To Bus':<12}"
-        f"{'V From (kV)':<15}"
-        f"{'V To (kV)':<15}"
-        f"{'I From (A)':<15}"
-        f"{'I To (A)':<15}"
-    )
+        switch_statuses[switch_name] = status
+
+    return switch_statuses
+
+
+def get_line_measurements():
+    """
+    Return voltage, current and loading measurements
+    for all lines.
+    """
+
+    run_power_flow()
+
+    line_measurements = {}
 
     for idx, line in net.line.iterrows():
 
-        from_bus = line.from_bus
-        to_bus = line.to_bus
+        line_name = line["name"]
 
-        from_name = net.bus.at[from_bus, "name"]
-        to_name = net.bus.at[to_bus, "name"]
+        from_bus = line["from_bus"]
+        to_bus = line["to_bus"]
 
         # Bus voltages in kV
-        v_from = (net.res_bus.at[from_bus, "vm_pu"]* net.bus.at[from_bus, "vn_kv"])
-        v_to = (net.res_bus.at[to_bus, "vm_pu"]* net.bus.at[to_bus, "vn_kv"])
+        v_from = (
+            net.res_bus.at[from_bus, "vm_pu"]
+            * net.bus.at[from_bus, "vn_kv"]
+        )
 
-        # Line currents: convert kA to A
+        v_to = (
+            net.res_bus.at[to_bus, "vm_pu"]
+            * net.bus.at[to_bus, "vn_kv"]
+        )
+
+        # Line currents in A
         i_from = net.res_line.at[idx, "i_from_ka"] * 1000
         i_to = net.res_line.at[idx, "i_to_ka"] * 1000
 
-        print(
-            f"{line['name']:<15}"
-            f"{from_name:<12}"
-            f"{to_name:<12}"
-            f"{v_from:<15.3f}"
-            f"{v_to:<15.3f}"
-            f"{i_from:<15.3f}"
-            f"{i_to:<15.3f}"
-        )
+        # Line loading in %
+        loading = net.res_line.at[idx, "loading_percent"]
 
-    # ========================================================
-    # 4. ENERGIZED / DE-ENERGIZED LOADS
-    # ========================================================
+        line_measurements[line_name] = {
+            "voltage_from_kv": v_from,
+            "voltage_to_kv": v_to,
+            "current_from_a": i_from,
+            "current_to_a": i_to,
+            "loading_percent": loading
+        }
 
-    print("\n========== 4. LOAD ENERGIZATION STATUS ==========")
-
-    print(
-        f"{'Load':<15}"
-        f"{'Bus':<12}"
-        f"{'P (MW)':<12}"
-        f"{'Q (Mvar)':<12}"
-        f"{'Voltage (kV)':<15}"
-        f"{'Status':<15}"
-    )
-
-    for idx, load in net.load.iterrows():
-
-        bus = load.bus
-        bus_name = net.bus.at[bus, "name"]
-
-        # Check whether the load bus is energized
-        voltage = (net.res_bus.at[bus, "vm_pu"]* net.bus.at[bus, "vn_kv"])
-
-        if voltage > 0.1:
-            status = "Energized"
-        else:
-            status = "De-energized"
-
-        print(
-            f"{load['name']:<15}"
-            f"{bus_name:<12}"
-            f"{load['p_mw']:<12.3f}"
-            f"{load['q_mvar']:<12.4f}"
-            f"{voltage:<15.3f}"
-            f"{status:<15}"
-        )
-
-except Exception as e:
-
-    print("\nPower flow could not be completed.")
-    print("Error:", e)
+    return line_measurements
