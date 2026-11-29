@@ -162,91 +162,127 @@ SWB3AB_1 = create_line_switch(BusB3, LineB3AB, "SWB3AB_1", closed=False)
 
 SW_Tie =   create_line_switch(BusAB, LineB3AB, "SW_Tie", closed=False)
 
-# ============================================================
-# 13. DISPLAY NETWORK INFORMATION
-# ============================================================
-
-print("\n========== NETWORK SUMMARY ==========")
-
-print("Number of buses:", len(net.bus))
-print("Number of lines:", len(net.line))
-print("Number of transformers:", len(net.trafo))
-print("Number of external grids:", len(net.ext_grid))
-print("Number of switches:", len(net.switch))
-
 
 # ============================================================
-# 14. DISPLAY BUS INFORMATION
+# CREATING DISTRIBUTION LOADS
 # ============================================================
 
-print("\n========== BUS INFORMATION ==========")
+# Feeder A loads
 
-print(
-    net.bus[["name", "vn_kv"]].to_string()
-)
+Load_DSA1 = pp.create_load(net,bus=BusA1,p_mw=0.30,q_mvar=0.0986,name="Load_DSA1")
+Load_DSA2 = pp.create_load(net,bus=BusA2,p_mw=0.40,q_mvar=0.1315,name="Load_DSA2")
+Load_DSA3 = pp.create_load(net,bus=BusA3,p_mw=0.50,q_mvar=0.1644,name="Load_DSA3")
+
+# Feeder B loads
+Load_DSB1 = pp.create_load(net,bus=BusB1,p_mw=0.30,q_mvar=0.0986,name="Load_DSB1")
+Load_DSB2 = pp.create_load(net,bus=BusB2,p_mw=0.40,q_mvar=0.1315,name="Load_DSB2")
+Load_DSB3 = pp.create_load(net,bus=BusB3,p_mw=0.50,q_mvar=0.1644,name="Load_DSB3")
 
 
 # ============================================================
-# 15. DISPLAY LINE CONNECTIONS
-# ============================================================
-
-print("\n========== LINE CONNECTIONS ==========")
-
-for idx, line in net.line.iterrows():
-
-    from_name = net.bus.at[line.from_bus, "name"]
-    to_name = net.bus.at[line.to_bus, "name"]
-
-    print(
-        f"{line['name']}: {from_name} -> {to_name}"
-    )
-
-
-# ============================================================
-# 16. DISPLAY SWITCH STATUS
-# ============================================================
-
-print("\n========== SWITCH STATUS ==========")
-
-print(
-    net.switch[["name", "bus", "element", "et", "closed"]]
-    .to_string()
-)
-
-
-# ============================================================
-# 17. CHECK NETWORK CONNECTIVITY
-# ============================================================
-
-print("\n========== NETWORK CONNECTIVITY ==========")
-
-pp.topology.unsupplied_buses(net)
-
-unsupplied = pp.topology.unsupplied_buses(net)
-
-if len(unsupplied) == 0:
-    print("All buses are supplied.")
-else:
-    print("Unsupplied bus indices:", unsupplied)
-    print("Corresponding bus names:")
-    for bus_idx in unsupplied:
-        print(net.bus.at[bus_idx, "name"])
-
-
-# ============================================================
-# 18. RUN POWER FLOW
+# RUN POWER FLOW
 # ============================================================
 
 try:
-
     pp.runpp(net)
 
-    print("\n========== POWER FLOW RESULTS ==========")
+    print("\n========== 1. NETWORK SUMMARY ==========")
 
-    print("Power flow converged:", net.converged)
+    print("Number of buses:", len(net.bus))
+    print("Number of lines:", len(net.line))
+    print("Number of transformers:", len(net.trafo))
+    print("Number of external grids:", len(net.ext_grid))
+    print("Number of switches:", len(net.switch))
+    print("Number of loads:", len(net.load))
 
-    print("\nBus voltage results:")
-    print(net.res_bus[["vm_pu", "va_degree"]])
+    # ========================================================
+    # 2. SWITCH STATUS
+    # ========================================================
+
+    print("\n========== 2. SWITCH STATUS ==========")
+
+    print(
+        net.switch[["name", "closed"]].to_string(index=False)
+    )
+
+    # ========================================================
+    # 3. VOLTAGE AND CURRENT VALUES IN EACH LINE
+    # ========================================================
+
+    print("\n========== 3. LINE VOLTAGE AND CURRENT ==========")
+
+    print(
+        f"{'Line':<15}"
+        f"{'From Bus':<12}"
+        f"{'To Bus':<12}"
+        f"{'V From (kV)':<15}"
+        f"{'V To (kV)':<15}"
+        f"{'I From (A)':<15}"
+        f"{'I To (A)':<15}"
+    )
+
+    for idx, line in net.line.iterrows():
+
+        from_bus = line.from_bus
+        to_bus = line.to_bus
+
+        from_name = net.bus.at[from_bus, "name"]
+        to_name = net.bus.at[to_bus, "name"]
+
+        # Bus voltages in kV
+        v_from = (net.res_bus.at[from_bus, "vm_pu"]* net.bus.at[from_bus, "vn_kv"])
+        v_to = (net.res_bus.at[to_bus, "vm_pu"]* net.bus.at[to_bus, "vn_kv"])
+
+        # Line currents: convert kA to A
+        i_from = net.res_line.at[idx, "i_from_ka"] * 1000
+        i_to = net.res_line.at[idx, "i_to_ka"] * 1000
+
+        print(
+            f"{line['name']:<15}"
+            f"{from_name:<12}"
+            f"{to_name:<12}"
+            f"{v_from:<15.3f}"
+            f"{v_to:<15.3f}"
+            f"{i_from:<15.3f}"
+            f"{i_to:<15.3f}"
+        )
+
+    # ========================================================
+    # 4. ENERGIZED / DE-ENERGIZED LOADS
+    # ========================================================
+
+    print("\n========== 4. LOAD ENERGIZATION STATUS ==========")
+
+    print(
+        f"{'Load':<15}"
+        f"{'Bus':<12}"
+        f"{'P (MW)':<12}"
+        f"{'Q (Mvar)':<12}"
+        f"{'Voltage (kV)':<15}"
+        f"{'Status':<15}"
+    )
+
+    for idx, load in net.load.iterrows():
+
+        bus = load.bus
+        bus_name = net.bus.at[bus, "name"]
+
+        # Check whether the load bus is energized
+        voltage = (net.res_bus.at[bus, "vm_pu"]* net.bus.at[bus, "vn_kv"])
+
+        if voltage > 0.1:
+            status = "Energized"
+        else:
+            status = "De-energized"
+
+        print(
+            f"{load['name']:<15}"
+            f"{bus_name:<12}"
+            f"{load['p_mw']:<12.3f}"
+            f"{load['q_mvar']:<12.4f}"
+            f"{voltage:<15.3f}"
+            f"{status:<15}"
+        )
 
 except Exception as e:
 
