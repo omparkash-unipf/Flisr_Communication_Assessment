@@ -1,300 +1,262 @@
 
 import pandapower as pp
-from pandapower.topology import unsupplied_buses
+
+
+# Network creation
+
+net = pp.create_empty_network(name="20kV_MV_Distribution_Network")
+
+# ============================================================
+# Buses Creation
+# ============================================================
+
+# 110 kV buses at the high-voltage side of the transformers
+Bus_HV_A = pp.create_bus(net, vn_kv=110, name="Bus_HV_A")
+Bus_HV_B = pp.create_bus(net, vn_kv=110, name="Bus_HV_B")
+
+# 20 kV buses at substations
+BusA = pp.create_bus(net, vn_kv=20, name="BusA")
+BusB = pp.create_bus(net, vn_kv=20, name="BusB")
+
+# Feeder A buses
+BusA1 = pp.create_bus(net, vn_kv=20, name="BusA1")
+BusA2 = pp.create_bus(net, vn_kv=20, name="BusA2")
+BusA3 = pp.create_bus(net, vn_kv=20, name="BusA3")
+
+# Feeder B buses
+BusB1 = pp.create_bus(net, vn_kv=20, name="BusB1")
+BusB2 = pp.create_bus(net, vn_kv=20, name="BusB2")
+BusB3 = pp.create_bus(net, vn_kv=20, name="BusB3")
+
+# Tie connection bus
+BusAB = pp.create_bus(net, vn_kv=20, name="BusAB")
 
 
 # ============================================================
-# 1. NETWORK CREATION
+# External grid creation
 # ============================================================
 
-def create_network():
+pp.create_ext_grid(net,bus=Bus_HV_A,vm_pu=1.0,name="External_Grid_A")
+pp.create_ext_grid(net,bus=Bus_HV_B,vm_pu=1.0,name="External_Grid_B")
 
-    net = pp.create_empty_network(name="aFLISR_Distribution_Network")
+# ============================================================
+# creating transformers
+# ============================================================
 
-    # --------------------------------------------------------
-    # Substation buses
-    # --------------------------------------------------------
+trafo_A = pp.create_transformer_from_parameters(
+    net,
+    hv_bus=Bus_HV_A,
+    lv_bus=BusA,
+    sn_mva=25,
+    vn_hv_kv=110,
+    vn_lv_kv=20,
+    vk_percent=12,
+    vkr_percent=0.3,
+    pfe_kw=30,
+    i0_percent=0.1,
+    shift_degree=0,
+    name="Trafo_A"
+)
 
-    bus_SSA = pp.create_bus(net, vn_kv=20.0, name="SSA")
-    bus_SSB = pp.create_bus(net, vn_kv=20.0, name="SSB")
-
-    # External grids
-    pp.create_ext_grid(
-        net, bus=bus_SSA, vm_pu=1.0,
-        s_sc_max_mva=500.0, rx_max=0.1, name="Grid_SSA"
-    )
-
-    pp.create_ext_grid(
-        net, bus=bus_SSB, vm_pu=1.0,
-        s_sc_max_mva=500.0, rx_max=0.1, name="Grid_SSB"
-    )
-
-    # --------------------------------------------------------
-    # Feeder buses - Substation A
-    # --------------------------------------------------------
-
-    bus_DSA1 = pp.create_bus(net, vn_kv=20.0, name="DSA1")
-    bus_DSA2 = pp.create_bus(net, vn_kv=20.0, name="DSA2")
-    bus_DSA3 = pp.create_bus(net, vn_kv=20.0, name="DSA3")
-
-    # --------------------------------------------------------
-    # Feeder buses - Substation B
-    # --------------------------------------------------------
-
-    bus_DSB1 = pp.create_bus(net, vn_kv=20.0, name="DSB1")
-    bus_DSB2 = pp.create_bus(net, vn_kv=20.0, name="DSB2")
-    bus_DSB3 = pp.create_bus(net, vn_kv=20.0, name="DSB3")
-
-    # --------------------------------------------------------
-    # Tie-switch buses
-    # --------------------------------------------------------
-
-    bus_TIE_A = pp.create_bus(net, vn_kv=20.0, name="TIE_A")
-    bus_TIE_B = pp.create_bus(net, vn_kv=20.0, name="TIE_B")
+trafo_B = pp.create_transformer_from_parameters(
+    net,
+    hv_bus=Bus_HV_B,
+    lv_bus=BusB,
+    sn_mva=25,
+    vn_hv_kv=110,
+    vn_lv_kv=20,
+    vk_percent=12,
+    vkr_percent=0.3,
+    pfe_kw=30,
+    i0_percent=0.1,
+    shift_degree=0,
+    name="Trafo_B"
+)
 
 
-    # ========================================================
-    # 2. LINES - SUBSTATION A
-    # ========================================================
+# Function to create lines
 
-    line_parameters = {
-        "length_km": 1.0,
-        "r_ohm_per_km": 0.1, # Resistance of the lines
-        "x_ohm_per_km": 0.1, # Inductance of the lines
-        "c_nf_per_km": 10, # Capacitance of the lines
-        "max_i_ka": 0.4
-    }
+def create_network_line(from_bus, to_bus, line_name):
 
-    line_DSA0 = pp.create_line_from_parameters(
-        net, bus_SSA, bus_DSA1, **line_parameters, name="Line_DSA0"
-    )
-
-    line_DSA1 = pp.create_line_from_parameters(
-        net, bus_DSA1, bus_DSA2, **line_parameters, name="Line_DSA1"
-    )
-
-    line_DSA2 = pp.create_line_from_parameters(
-        net, bus_DSA2, bus_DSA3, **line_parameters, name="Line_DSA2"
-    )
-
-    line_DSA3 = pp.create_line_from_parameters(
-        net, bus_DSA3, bus_TIE_A, **line_parameters, name="Line_DSA3"
+    return pp.create_line_from_parameters(
+        net,
+        from_bus=from_bus,
+        to_bus=to_bus,
+        length_km=1.0,
+        r_ohm_per_km=0.1,
+        x_ohm_per_km=0.1,
+        c_nf_per_km=10,
+        max_i_ka=0.4,
+        name=line_name
     )
 
 
-    # ========================================================
-    # 3. LINES - SUBSTATION B
-    # ========================================================
+# Creating Feeder lines for section A
 
-    line_DSB0 = pp.create_line_from_parameters(
-        net, bus_SSB, bus_DSB1, **line_parameters, name="Line_DSB0"
+LineAA1 = create_network_line(BusA, BusA1, "LineAA1")
+LineA1A2 = create_network_line(BusA1, BusA2, "LineA1A2")
+LineA2A3 = create_network_line(BusA2, BusA3, "LineA2A3")
+
+# Creating Feeder lines for section A
+
+LineBB1 = create_network_line(BusB, BusB1, "LineBB1")
+LineB1B2 = create_network_line(BusB1, BusB2, "LineB1B2")
+LineB2B3 = create_network_line(BusB2, BusB3, "LineB2B3")
+
+# Creating lines for Tie connection
+
+LineA3AB = create_network_line(BusA3, BusAB, "LineA3AB")
+LineB3AB = create_network_line(BusB3, BusAB, "LineB3AB")
+
+
+# Function to create switches
+
+def create_line_switch(bus, line, switch_name, closed=True):
+    return pp.create_switch(
+        net,
+        bus=bus,
+        element=line,
+        et="l",
+        closed=closed,
+        type="CB",
+        name=switch_name
     )
 
-    line_DSB1 = pp.create_line_from_parameters(
-        net, bus_DSB1, bus_DSB2, **line_parameters, name="Line_DSB1"
-    )
+# ============================================================
+# Creating switches
+# ============================================================
 
-    line_DSB2 = pp.create_line_from_parameters(
-        net, bus_DSB2, bus_DSB3, **line_parameters, name="Line_DSB2"
-    )
+# Between BusA and BusA1
+SW_MAIN_SSA = create_line_switch(BusA, LineAA1, "SW_MAIN_SSA")
+SWAA1_2 = create_line_switch(BusA1, LineAA1, "SWAA1_2")
 
-    line_DSB3 = pp.create_line_from_parameters(
-        net, bus_DSB3, bus_TIE_B, **line_parameters, name="Line_DSB3"
-    )
+# Between BusA1 and BusA2
+SWA1A2_1 = create_line_switch(BusA1, LineA1A2, "SWA1A2_1")
+SWA1A2_2 = create_line_switch(BusA2, LineA1A2, "SWA1A2_2")
 
+# Between BusA2 and BusA3
+SWA2A3_1 = create_line_switch(BusA2, LineA2A3, "SWA2A3_1")
+SWA2A3_2 = create_line_switch(BusA3, LineA2A3, "SWA2A3_2")
 
-    # ========================================================
-    # 4. SWITCHES
-    # ========================================================
+# Between BusA3 and BusAB
+SWA3AB_1 = create_line_switch(BusA3, LineA3AB, "SWA3AB_1", closed=False)
+SWA3AB_2 = create_line_switch(BusAB, LineA3AB, "SWA3AB_2", closed=False)
 
-    # Substation A
-    pp.create_switch(net, bus_SSA, line_DSA0, et="l",
-                     closed=True, type="L", name="SW_MAIN_SSA")
+# Feeder switches
 
-    pp.create_switch(net, bus_DSA1, line_DSA0, et="l",
-                     closed=True, type="L", name="SW_DSA1")
+# Between BusB and BusB1
+SW_MAIN_SSB = create_line_switch(BusB, LineBB1, "SW_MAIN_SSB")
+SWBB1_2 = create_line_switch(BusB1, LineBB1, "SWBB1_2")
 
-    pp.create_switch(net, bus_DSA2, line_DSA1, et="l",
-                     closed=True, type="L", name="SW_DSA2")
+# Between BusB1 and BusB2
+SWB1B2_1 = create_line_switch(BusB1, LineB1B2, "SWB1B2_1")
+SWB1B2_2 = create_line_switch(BusB2, LineB1B2, "SWB1B2_2")
 
-    pp.create_switch(net, bus_DSA3, line_DSA2, et="l",
-                     closed=True, type="L", name="SW_DSA3")
+# Between BusB2 and BusB3
+SWB2B3_1 = create_line_switch(BusB2, LineB2B3, "SWB2B3_1")
+SWB2B3_2 = create_line_switch(BusB3, LineB2B3, "SWB2B3_2")
 
-    # Substation B
-    pp.create_switch(net, bus_SSB, line_DSB0, et="l",
-                     closed=True, type="L", name="SW_MAIN_SSB")
+# Between BusA3 and BusAB
+SWB3AB_1 = create_line_switch(BusB3, LineB3AB, "SWB3AB_1", closed=False)
+# Creating Tie Switch
 
-    pp.create_switch(net, bus_DSB1, line_DSB0, et="l",
-                     closed=True, type="L", name="SW_DSB1")
-
-    pp.create_switch(net, bus_DSB2, line_DSB1, et="l",
-                     closed=True, type="L", name="SW_DSB2")
-
-    pp.create_switch(net, bus_DSB3, line_DSB2, et="l",
-                     closed=True, type="L", name="SW_DSB3")
-
-    # Normally-open tie switch
-    pp.create_switch(net, bus_TIE_A, bus_TIE_B, et="b",
-                     closed=False, type="L", name="SW_TIE")
-
-
-    # ========================================================
-    # 5. LOADS
-    # ========================================================
-
-    loads = {
-        "Load_DSA1": (bus_DSA1, 1.0),
-        "Load_DSA2": (bus_DSA2, 1.5),
-        "Load_DSA3": (bus_DSA3, 2.0),
-        "Load_DSB1": (bus_DSB1, 1.0),
-        "Load_DSB2": (bus_DSB2, 1.5),
-        "Load_DSB3": (bus_DSB3, 2.0)
-    }
-
-    for load_name, (bus, p_mw) in loads.items():
-
-        pp.create_load(
-            net,
-            bus=bus,
-            p_mw=p_mw,
-            q_mvar=0.0,
-            name=load_name
-        )
-
-    return net
-
-
-# Create the network once when this module is imported
-net = create_network()
+SW_Tie =   create_line_switch(BusAB, LineB3AB, "SW_Tie", closed=False)
 
 
 # ============================================================
-# 6. POWER FLOW CALCULATION
+# CREATING DISTRIBUTION LOADS
 # ============================================================
 
-def run_power_flow(network=None):
+# Feeder A loads
 
-    if network is None:
-        network = net
+Load_DSA1 = pp.create_load(net,bus=BusA1,p_mw=0.30,q_mvar=0.0986,name="Load_DSA1")
+Load_DSA2 = pp.create_load(net,bus=BusA2,p_mw=0.40,q_mvar=0.1315,name="Load_DSA2")
+Load_DSA3 = pp.create_load(net,bus=BusA3,p_mw=0.50,q_mvar=0.1644,name="Load_DSA3")
 
-    pp.runpp(network)
-
-    return network.converged
-
-
-# ============================================================
-# 7. MEASUREMENT COLLECTION
-# ============================================================
-
-def get_measurements(network=None):
-
-    if network is None:
-        network = net
-
-    if not network.converged:
-        run_power_flow(network)
-
-    measurements = {
-        "bus_voltage": {},
-        "line_current": {},
-        "line_loading": {},
-        "switch_status": {},
-        "load_status": {}
-    }
-
-    # Bus voltage measurements
-    for index, bus in network.bus.iterrows():
-
-        measurements["bus_voltage"][bus["name"]] = {
-            "voltage_pu": float(network.res_bus.at[index, "vm_pu"]),
-            "voltage_kv": float(
-                network.res_bus.at[index, "vm_pu"] * bus["vn_kv"]
-            )
-        }
-
-    # Line current and loading measurements
-    for index, line in network.line.iterrows():
-
-        measurements["line_current"][line["name"]] = float(
-            network.res_line.at[index, "i_ka"]
-        )
-
-        measurements["line_loading"][line["name"]] = float(
-            network.res_line.at[index, "loading_percent"]
-        )
-
-    # Switch status measurements
-    for _, switch in network.switch.iterrows():
-
-        measurements["switch_status"][switch["name"]] = (
-            "CLOSED" if bool(switch["closed"]) else "OPEN"
-        )
-
-    # Load supply status
-    unsupplied = unsupplied_buses(network)
-
-    for _, load in network.load.iterrows():
-
-        if load["bus"] in unsupplied:
-            status = "DE-ENERGIZED"
-        else:
-            status = "ENERGIZED"
-
-        measurements["load_status"][load["name"]] = status
-
-    return measurements
+# Feeder B loads
+Load_DSB1 = pp.create_load(net,bus=BusB1,p_mw=0.30,q_mvar=0.0986,name="Load_DSB1")
+Load_DSB2 = pp.create_load(net,bus=BusB2,p_mw=0.40,q_mvar=0.1315,name="Load_DSB2")
+Load_DSB3 = pp.create_load(net,bus=BusB3,p_mw=0.50,q_mvar=0.1644,name="Load_DSB3")
 
 
 # ============================================================
-# 8. SWITCH CONTROL
+# FUNCTIONS FOR ACCESSING POWER SYSTEM INFORMATION
 # ============================================================
 
-def operate_switch(switch_name, command, network=None):
-
-    if network is None:
-        network = net
-
-    command = command.upper()
-
-    if command not in ["OPEN", "CLOSE"]:
-        raise ValueError("Command must be OPEN or CLOSE.")
-
-    matching_switches = network.switch.index[
-        network.switch["name"] == switch_name
-    ]
-
-    if len(matching_switches) == 0:
-        raise ValueError(f"Switch not found: {switch_name}")
-
-    switch_index = matching_switches[0]
-
-    network.switch.at[switch_index, "closed"] = (
-        command == "CLOSE"
-    )
-
-    print(f"{switch_name}: {command}")
-
-    # Update electrical network results after switching
-    run_power_flow(network)
-
-    return True
+def run_power_flow():
+    """
+    Execute power flow and update electrical measurements.
+    """
+    pp.runpp(net)
+    print("\n========== 1. NETWORK SUMMARY ==========")
+    print("Number of buses:", len(net.bus))
+    print("Number of lines:", len(net.line))
+    print("Number of transformers:", len(net.trafo))
+    print("Number of external grids:", len(net.ext_grid))
+    print("Number of switches:", len(net.switch))
+    print("Number of loads:", len(net.load))
 
 
-# ============================================================
-# 9. INITIALIZATION
-# ============================================================
+def get_switch_statuses():
+    """
+    Return the status of all switches.
+    True  = Closed
+    False = Open
+    """
 
-if __name__ == "__main__":
+    switch_statuses = {}
+
+    for idx, switch in net.switch.iterrows():
+
+        switch_name = switch["name"]
+        status = bool(switch["closed"])
+
+        switch_statuses[switch_name] = status
+
+    return switch_statuses
+
+
+def get_line_measurements():
+    """
+    Return voltage, current and loading measurements
+    for all lines.
+    """
 
     run_power_flow()
 
-    print("\nInitial Power System Measurements:")
+    line_measurements = {}
 
-    initial_measurements = get_measurements()
+    for idx, line in net.line.iterrows():
 
-    for measurement_type, values in initial_measurements.items():
+        line_name = line["name"]
 
-        print(f"\n{measurement_type.upper()}")
+        from_bus = line["from_bus"]
+        to_bus = line["to_bus"]
 
-        for equipment, value in values.items():
-            print(f"{equipment}: {value}")
+        # Bus voltages in kV
+        v_from = (
+            net.res_bus.at[from_bus, "vm_pu"]
+            * net.bus.at[from_bus, "vn_kv"]
+        )
+
+        v_to = (
+            net.res_bus.at[to_bus, "vm_pu"]
+            * net.bus.at[to_bus, "vn_kv"]
+        )
+
+        # Line currents in A
+        i_from = net.res_line.at[idx, "i_from_ka"] * 1000
+        i_to = net.res_line.at[idx, "i_to_ka"] * 1000
+
+        # Line loading in %
+        loading = net.res_line.at[idx, "loading_percent"]
+
+        line_measurements[line_name] = {
+            "voltage_from_kv": v_from,
+            "voltage_to_kv": v_to,
+            "current_from_a": i_from,
+            "current_to_a": i_to,
+            "loading_percent": loading
+        }
+
+    return line_measurements

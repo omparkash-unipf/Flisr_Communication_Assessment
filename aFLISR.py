@@ -1,4 +1,4 @@
-import PPR as ps
+import PowerSystemRepresentation as ps
 
 
 # ============================================================
