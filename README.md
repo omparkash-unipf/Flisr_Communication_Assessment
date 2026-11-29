@@ -90,7 +90,7 @@ Under normal operating conditions, both feeders operate independently, and the t
 - `SW_MAIN_SSB`: Closed
 - `SWBB1_2`: Closed
 - All other feeder switches: Closed
-- `SWA3AB_2`: Open
+- `SWA3AB_1`, `SWA3AB_2`, `SWB3AB_1`, `SWB3AB_2`: Open
 - `SW_Tie`: Open
 
 The tie connection between the two feeders is used during the fault isolation and service restoration process.
