@@ -7,7 +7,14 @@ The distribution network is modelled as a simplified 20 kV medium-voltage (MV) n
 
 To ensure consistency and readability throughout the implementation, a systematic naming convention is used for all buses, lines and switches.
 
-### 1. Bus Naming Convention
+### 1. Network Summary
+- **Number of buses:** `11`
+- **Number of lines:** `8`
+- **Number of transformers:** `2`.
+- **Number of external grids:** `2`
+- **Number of switches:** `16`
+
+### 2. Bus Naming Convention
 
 Each bus represents an electrical connection point in the distribution network.
 
@@ -23,7 +30,7 @@ Each bus represents an electrical connection point in the distribution network.
 | `BusB3` | Busbar at distribution station DS B3 |
 | `BusAB` | Busbar at the interconnection point at distribution station DS AB |
 
-### 2. Line Naming Convention
+### 3. Line Naming Convention
 
 Each line connects two buses. Its name indicates the buses at both ends of the line.
 
@@ -38,7 +45,7 @@ Each line connects two buses. Its name indicates the buses at both ends of the l
 | `LineA3AB` | `BusA3` – `BusAB` |
 | `LineB3AB` | `BusB3` – `BusAB` |
 
-### 3. Switch Naming Convention
+### 4. Switch Naming Convention
 
 Switch names indicate their location in the network and the connection they control.
 
@@ -74,7 +81,7 @@ For line sections with switches at both ends, the suffix `_1` identifies the swi
 |---|---|
 | `SW_Tie` | Tie connection between `BusB3` and `BusAB`, on the B side (downstream side) |
 
-### 4. Initial Switching Configuration
+### 5. Initial Switching Configuration
 
 Under normal operating conditions, both feeders operate independently, and the tie connection is normally open.
 
@@ -88,7 +95,7 @@ Under normal operating conditions, both feeders operate independently, and the t
 
 The tie connection between the two feeders is used during the fault isolation and service restoration process.
 
-### 5. Naming Convention Summary
+### 6. Naming Convention Summary
 
 The following naming principles are used throughout the implementation:
 
@@ -96,6 +103,6 @@ The following naming principles are used throughout the implementation:
 - **Lines:** `Line` followed by the names of the connected buses.
 - **Main switches:** `SW_MAIN_SSA` and `SW_MAIN_SSB`.
 - **Feeder switches:** Named according to the connected bus sections, with `_1` and `_2` identifying the upstream and downstream positions.
-- **Tie switches:** `SWA3AB_2` on the A side and `SW_Tie` on the B side.
+- **Tie switch:** SW_Tie
 
 These names are consistently used in the Pandapower network model, fault detection logic, switching algorithm and electrical measurement functions.
