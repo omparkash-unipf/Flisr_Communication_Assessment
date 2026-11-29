@@ -1,5 +1,7 @@
 
 import pandapower as pp
+import math
+import pandapower.shortcircuit as sc
 
 
 # Network creation
@@ -36,8 +38,8 @@ BusAB = pp.create_bus(net, vn_kv=20, name="BusAB")
 # External grid creation
 # ============================================================
 
-pp.create_ext_grid(net,bus=Bus_HV_A,vm_pu=1.0,name="External_Grid_A")
-pp.create_ext_grid(net,bus=Bus_HV_B,vm_pu=1.0,name="External_Grid_B")
+pp.create_ext_grid(net,bus=Bus_HV_A,vm_pu=1.0,s_sc_max_mva=1000,rx_max=0.1,name="External_Grid_A")
+pp.create_ext_grid(net,bus=Bus_HV_B,vm_pu=1.0,s_sc_max_mva=1000,rx_max=0.1,name="External_Grid_B")
 
 # ============================================================
 # creating transformers
@@ -180,29 +182,101 @@ Load_DSB3 = pp.create_load(net,bus=BusB3,p_mw=0.50,q_mvar=0.1644,name="Load_DSB3
 
 
 # ============================================================
-# FUNCTIONS FOR ACCESSING POWER SYSTEM INFORMATION
+# TIME-VARYING LOAD MODEL
 # ============================================================
 
-def run_power_flow():
-    """
-    Execute power flow and update electrical measurements.
-    """
-    pp.runpp(net)
-    print("\n========== 1. NETWORK SUMMARY ==========")
-    print("Number of buses:", len(net.bus))
-    print("Number of lines:", len(net.line))
-    print("Number of transformers:", len(net.trafo))
-    print("Number of external grids:", len(net.ext_grid))
-    print("Number of switches:", len(net.switch))
-    print("Number of loads:", len(net.load))
+# Store the initial load values
+base_loads = {
+    Load_DSA1: (0.30, 0.0986),
+    Load_DSA2: (0.40, 0.1315),
+    Load_DSA3: (0.50, 0.1644),
+    Load_DSB1: (0.30, 0.0986),
+    Load_DSB2: (0.40, 0.1315),
+    Load_DSB3: (0.50, 0.1644)
+}
 
+
+def update_loads(t):
+    """
+    Update load consumption over simulation time.
+
+    Small variations are introduced to represent
+    changing power consumption.
+    """
+
+    for load_id, (base_p, base_q) in base_loads.items():
+
+        # Small, smooth variation between approximately -2% and +2%
+        variation = 1 + 0.02 * math.sin(2 * math.pi * t / 60 + load_id)
+
+        net.load.at[load_id, "p_mw"] = base_p * variation
+        net.load.at[load_id, "q_mvar"] = base_q * variation
+
+
+
+
+# ============================================================
+# SIMULATION AND FAULT CONFIGURATION
+# ============================================================
+
+FAULT_TIME = 5.0
+
+fault_state = {
+    "active": False,
+    "current_a": 0.0,
+    "isolated": False
+}
+
+
+# ============================================================
+# 1. UPDATE POWER SYSTEM SIMULATION
+# ============================================================
+
+def update_simulation(sim_time):
+    """
+    Run normal power flow continuously.
+    Introduce a three-phase short circuit at BusA3
+    after FAULT_TIME seconds.
+    """
+
+    # Calculate normal power flow
+    pp.runpp(net)
+
+    # Introduce fault only once
+    if sim_time >= FAULT_TIME and not fault_state["active"]:
+
+        print("\n========================================")
+        print("SHORT CIRCUIT INTRODUCED AT LINEA2A3")
+        print("========================================")
+
+        # Three-phase short circuit at BusA3
+        # This represents a fault at the BusA3 end
+        # of LineA2A3.
+
+        sc.calc_sc(
+            net,
+            bus=BusA3,
+            fault="3ph",
+            case="max"
+        )
+
+        # Retrieve initial symmetrical short-circuit current
+        fault_current_ka = net.res_bus_sc.at[BusA3, "ikss_ka"]
+
+        fault_state["current_a"] = fault_current_ka * 1000
+        fault_state["active"] = True
+
+        print(
+            f"Calculated short-circuit current: "
+            f"{fault_state['current_a']:.2f} A"
+        )
+
+
+# ============================================================
+# 2. GET SWITCH STATUSES
+# ============================================================
 
 def get_switch_statuses():
-    """
-    Return the status of all switches.
-    True  = Closed
-    False = Open
-    """
 
     switch_statuses = {}
 
@@ -216,13 +290,66 @@ def get_switch_statuses():
     return switch_statuses
 
 
-def get_line_measurements():
+# ============================================================
+#  SWITCH CONTROL FUNCTION: This function takes the control command from aFLISR.py python code to control the switches.
+# ============================================================
+
+def set_switch_status(switch_name, closed):
     """
-    Return voltage, current and loading measurements
-    for all lines.
+    Open or close a switch by its name.
+
+    closed=True  -> Close switch
+    closed=False -> Open switch
     """
 
-    run_power_flow()
+    matching_switches = net.switch.index[
+        net.switch["name"] == switch_name
+    ]
+
+    if len(matching_switches) == 0:
+        raise ValueError(f"Switch not found: {switch_name}")
+
+    switch_idx = matching_switches[0]
+
+    net.switch.at[switch_idx, "closed"] = closed
+
+    print(
+        f"Switch {switch_name} "
+        f"{'CLOSED' if closed else 'OPENED'}"
+    )
+
+    # Mark fault as isolated after both required switches are open
+    if fault_state["active"]:
+
+        main_switch_open = not bool(
+            net.switch.loc[
+                net.switch["name"] == "SW_MAIN_SSA", "closed"
+            ].iloc[0]
+        )
+
+        downstream_switch_open = not bool(
+            net.switch.loc[
+                net.switch["name"] == "SWA2A3_2", "closed"
+            ].iloc[0]
+        )
+
+        if main_switch_open and downstream_switch_open:
+            fault_state["isolated"] = True
+
+    # Recalculate the network after switching
+    pp.runpp(net)
+
+# ============================================================
+# 3. GET LINE MEASUREMENTS
+# ============================================================
+
+def get_line_measurements():
+    """
+    Return voltage and current measurements for all lines.
+
+    When the fault is active, the calculated fault current
+    is exposed as the current on LineA2A3.
+    """
 
     line_measurements = {}
 
@@ -244,11 +371,16 @@ def get_line_measurements():
             * net.bus.at[to_bus, "vn_kv"]
         )
 
-        # Line currents in A
+        # Normal line currents in A
         i_from = net.res_line.at[idx, "i_from_ka"] * 1000
         i_to = net.res_line.at[idx, "i_to_ka"] * 1000
 
-        # Line loading in %
+        # Override LineA2A3 current when fault is active
+        if (line_name == "LineA2A3" and fault_state["active"] and not fault_state["isolated"]):
+
+            i_from = fault_state["current_a"]
+            i_to = fault_state["current_a"]
+
         loading = net.res_line.at[idx, "loading_percent"]
 
         line_measurements[line_name] = {
@@ -256,7 +388,58 @@ def get_line_measurements():
             "voltage_to_kv": v_to,
             "current_from_a": i_from,
             "current_to_a": i_to,
-            "loading_percent": loading
+            "loading_percent": loading,
+            "fault_active": fault_state["active"]
+            if line_name == "LineA2A3" else False
         }
 
     return line_measurements
+
+
+# ============================================================
+# 4. GET LOAD ENERGIZATION STATUSES
+# ============================================================
+
+def get_load_statuses():
+    """
+    Return the energization status of all distribution loads.
+    A load is energized if its bus has a valid voltage.
+    """
+
+    # Update power-flow results after switching operations
+    pp.runpp(net)
+
+    load_statuses = {}
+
+    for idx, load in net.load.iterrows():
+
+        load_name = load["name"]
+        bus = load["bus"]
+
+        bus_name = net.bus.at[bus, "name"]
+
+        voltage_pu = net.res_bus.at[bus, "vm_pu"]
+
+        # Check whether the bus is energized
+        if voltage_pu == voltage_pu and voltage_pu > 0.1:
+
+            status = "Energized"
+
+        else:
+
+            status = "De-energized"
+
+        voltage_kv = (
+            voltage_pu * net.bus.at[bus, "vn_kv"]
+            if voltage_pu == voltage_pu else 0.0
+        )
+
+        load_statuses[load_name] = {
+            "bus": bus_name,
+            "p_mw": load["p_mw"],
+            "q_mvar": load["q_mvar"],
+            "voltage_kv": voltage_kv,
+            "status": status
+        }
+
+    return load_statuses
