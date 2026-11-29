@@ -8,10 +8,10 @@ The distribution network is modelled as a simplified 20 kV medium-voltage (MV) n
 To ensure consistency and readability throughout the implementation, a systematic naming convention is used for all buses, lines and switches.
 
 ### 1. Network Summary
+- **Number of transformers:** `2`
+- **Number of external grids:** `2`
 - **Number of buses:** `11`
 - **Number of lines:** `8`
-- **Number of transformers:** `2`.
-- **Number of external grids:** `2`
 - **Number of switches:** `16`
 
 ### 2. Bus Naming Convention
